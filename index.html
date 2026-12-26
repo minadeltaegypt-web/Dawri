@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دوري الميلاد</title>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Cairo:wght@500;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#1d3f8f,#081334);color:#fff;font:500 18px Cairo,Tahoma,sans-serif;text-align:center}
+main{position:relative;z-index:1;max-width:1000px;margin:auto;padding:16px 16px 90px}
+h1,h2{font-family:Lalezar,Cairo,sans-serif;font-weight:400;color:#f4b942;margin:8px}
+h1{font-size:clamp(2.6rem,8vw,5rem);text-shadow:0 0 20px #f4b94288}
+input,select{font:inherit;width:100%;padding:10px;border-radius:8px;border:2px solid #f4b942;text-align:center;background:#fffaf0;color:#14213d;margin:4px 0}
+button,label.b{display:inline-block;font:800 1rem Cairo,sans-serif;padding:10px 18px;margin:5px;border:0;border-radius:8px;background:#f4b942;color:#14213d;cursor:pointer}
+.big{font-size:1.5rem;width:100%;padding:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;font:clamp(1.8rem,5vw,3.2rem) Lalezar,sans-serif}
+.box{background:#fffaf0;color:#14213d;border-radius:14px;padding:14px;margin:12px 0}
+.ch{font:clamp(1.6rem,4vw,2.6rem) Lalezar,sans-serif;color:#b3283f}
+.n{display:block;font-size:3rem;color:#f4b942}
+#qr{display:inline-block;background:#fff;padding:12px;border-radius:10px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #fff3}
+#lights{position:relative;z-index:1;display:flex;justify-content:space-around;font-size:14px;border-top:3px solid #1f7a4d}
+#lights i{width:12px;height:18px;border-radius:50%;animation:t 1.2s infinite alternate}
+@keyframes t{to{opacity:.3}}
+.snow{position:fixed;top:-20px;color:#fff9;pointer-events:none;animation:f linear infinite}
+@keyframes f{to{transform:translateY(110vh) rotate(360deg)}}
+.deco{position:fixed;bottom:4px;font-size:56px;pointer-events:none}
+#bar{position:fixed;bottom:6px;width:100%;z-index:2}
+@media(prefers-reduced-motion:reduce){.snow{display:none}#lights i{animation:none}}
+</style>
+</head>
+<body>
+<div id="lights"></div>
+<span class="deco" style="right:8px">🎄🎁</span><span class="deco" style="left:8px">🌟🐑</span>
+<main id="app"></main>
+<div id="bar"><button id="fs">ملء الشاشة</button><button id="mu">🎵 موسيقى</button><label class="b">أغنية من جهازك<input id="song" type="file" accept="audio/*" hidden></label></div>
+<script>
+const $=id=>document.getElementById(id),app=$("app");
+for(let i=0;i<24;i++){const l=document.createElement("i");l.style.background=["#e5383b","#f4b942","#2ec27e","#4aa8ff"][i%4];l.style.animationDelay=i%3*.4+"s";$("lights").append(l)}
+for(let i=0;i<35;i++){const s=document.createElement("span");s.className="snow";s.textContent="❄";s.style.cssText=`left:${Math.random()*100}vw;font-size:${8+Math.random()*16}px;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*15}s`;document.body.append(s)}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const api=async(db,path,data)=>{const r=await fetch(db+"/league/"+path+".json",data===undefined?{}:{method:"PUT",body:JSON.stringify(data)});if(!r.ok)throw 0;return r.json()};
+const Q=new URLSearchParams(location.search);
+Q.has("vote")?voter():host();
+
+function voter(){
+$("bar").remove();
+const db=Q.get("db");let me=store("me"),id=store("vid")||Math.random().toString(36).slice(2),shown="";
+store("vid",id);
+async function tick(){
+try{const s=await api(db,"state"),done=s&&store("voted-"+s.m);
+const key=JSON.stringify([s,me,done]);
+if(key!==shown){shown=key;
+if(!s)app.innerHTML="<h1>دوري الميلاد</h1><h2>استنى أول ماتش</h2>";
+else if(me===null||me===undefined)app.innerHTML="<h1>انت في فريق إيه؟</h1>"+s.names.map((n,i)=>`<button class="big" data-me="${i}">${esc(n)}</button>`).join("");
+else if(s.a==me||s.b==me)app.innerHTML="<h1>فريقك بيلعب دلوقتي 💪</h1><p>التصويت لباقي الفرق</p>";
+else if(!s.open)app.innerHTML="<h1>🎄</h1><h2>استنى فتح التصويت</h2>";
+else if(done)app.innerHTML="<h1>صوتك وصل ✅</h1>";
+else app.innerHTML="<h1>مين كسب؟</h1>"+[s.a,s.b].map(t=>`<button class="big" data-t="${t}" data-m="${s.m}">${esc(s.names[t])}</button>`).join("")}
+}catch(e){shown="";app.innerHTML="<h2>مفيش اتصال، بنحاول تاني</h2>"}
+setTimeout(tick,2000)}
+app.onclick=async e=>{const d=e.target.dataset;
+if(d.me!==undefined){me=+d.me;store("me",me)}
+if(d.t!==undefined){try{await api(db,`votes/${d.m}/${id}`,+d.t);store("voted-"+d.m,1)}catch(x){alert("الصوت ماوصلش، جرب تاني")}}};
+tick()}
+
+function host(){
+const CH=["رنّموا ترنيمة ميلاد","مثّلوا مشهد من قصة الميلاد من غير كلام","إعلان لفندق بيت لحم في 30 ثانية","تمثال جماعي للمغارة","المجوس تايهين والـGPS بايظ","أوركسترا بأصوات المغارة","هتاف للعيد بالفريق كله","تهنئة عيد بخمس لهجات"];
+const PAIRS=[[0,1],[2,3],[4,5],[1,2],[3,4],[5,0]];
+let S=store("league2")||{db:"",names:[1,2,3,4,5,6].map(n=>"فريق "+n),i:-1,log:[],ch:0,open:false,g:Date.now()};
+let counts=[0,0],err="";
+const save=()=>store("league2",S);
+const publish=async()=>{if(!S.db||S.i<0||S.i>5)return;const[a,b]=PAIRS[S.i];try{await api(S.db,"state",{names:S.names,a,b,open:S.open,m:S.g+"-"+S.i});err=""}catch(e){err="قاعدة البيانات مش بترد، راجع الرابط والـ Rules"}render()};
+function table(){const T=S.names.map((n,t)=>({n,p:0,v:0}));S.log.forEach((c,i)=>PAIRS[i].forEach((t,k)=>{T[t].v+=c[k];T[t].p+=c[k]>c[1-k]?3:c[k]===c[1-k]?1:0}));return T.sort((x,y)=>y.p-x.p||y.v-x.v)}
+const standings=()=>`<table><tr><th>الفريق</th><th>أصوات</th><th>نقط</th></tr>${table().map(r=>`<tr><td>${esc(r.n)}</td><td>${r.v}</td><td><b>${r.p}</b></td></tr>`).join("")}</table>`;
+function render(){save();
+if(S.i<0){app.innerHTML=`<h1>🎄 دوري الميلاد 🎄</h1><div class="grid">${S.names.map((n,i)=>`<input data-n="${i}" value="${esc(n)}" aria-label="فريق ${i+1}">`).join("")}</div><input id="db" dir="ltr" placeholder="رابط Firebase (https://....firebaseio.com)" value="${esc(S.db)}"><button data-a="start">ابدأ الدوري</button>`;return}
+const foot='<p><button data-a="new">دوري جديد</button></p>';
+if(S.i>5){const T=table();app.innerHTML=`<h1>🏆 ${T[0].p===T[1].p&&T[0].v===T[1].v?"تعادل! تحدي فاصل":"مبروك "+esc(T[0].n)}</h1>${standings()}${foot}`;return}
+const[a,b]=PAIRS[S.i];
+app.innerHTML=`<h2>ماتش ${S.i+1} من 6</h2><div class="vs"><span>${esc(S.names[a])}</span><span>⭐</span><span>${esc(S.names[b])}</span></div>
+<div class="box"><div class="ch">${CH[S.ch]}</div><button data-a="ch">غيّر التحدي</button></div>
+${S.db?`<div class="grid"><div><div id="qr"></div><p>امسح وصوّت</p></div><div><button class="big" data-a="open">${S.open?"اقفل التصويت":"افتح التصويت"}</button><div class="vs">${counts.map(c=>`<span class="n">${S.open?"؟":c}</span>`).join("<span></span>")}</div><p>الأصوات: ${counts[0]+counts[1]}</p></div></div>`:`<p>عدّ الأصوات يدوي</p><div class="vs">${counts.map((c,k)=>`<input type="number" min="0" data-c="${k}" value="${c}">`).join("<span></span>")}</div>`}
+<p role="alert">${err}</p><button data-a="next" ${S.open?"disabled":""}>سجّل النتيجة</button><h2>الترتيب</h2>${standings()}${foot}`;
+if(S.db){if(location.protocol==="file:")$("qr").textContent="ارفع الملف على الإنترنت علشان الـ QR يظهر";else new QRCode($("qr"),{text:location.origin+location.pathname+"?vote&db="+encodeURIComponent(S.db),width:220,height:220})}}
+app.oninput=e=>{const d=e.target.dataset;if(d.n!==undefined)S.names[d.n]=e.target.value;if(d.c!==undefined)counts[d.c]=Math.max(0,+e.target.value||0);if(e.target.id==="db")S.db=e.target.value.trim().replace(/\/+$/,"");save()};
+app.onclick=e=>{const a=e.target.dataset.a;if(!a)return;
+if(a==="start"){Object.assign(S,{i:0,log:[],open:false,g:Date.now()});counts=[0,0]}
+if(a==="ch")S.ch=(S.ch+1)%CH.length;
+if(a==="open")S.open=!S.open;
+if(a==="next"){if(!confirm(`تسجيل النتيجة ${counts[0]} - ${counts[1]}؟`))return;S.log.push(counts);S.i++;S.ch=S.i%CH.length;S.open=false;counts=[0,0]}
+if(a==="new"){if(!confirm("تمسح الدوري الحالي؟"))return;S.i=-1;S.open=false}
+render();if(["start","open","next"].includes(a))publish()};
+setInterval(async()=>{if(!S.db||S.i<0||S.i>5)return;const i=S.i;try{const v=Object.values(await api(S.db,`votes/${S.g}-${i}`)||{});if(i!==S.i)return;const c=PAIRS[i].map(t=>v.filter(x=>x===t).length);if(c+""!==counts+""){counts=c;render()}}catch(e){}},2000);
+render();publish();
+
+$("fs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+let ac,timer,player;
+function jingle(){const N={C:262,D:294,E:330,F:349,G:392},m="E E E2 E E E2 E G C D E4 F F F F F E E E E D D E D2 G2".split(" ");let t=ac.currentTime;
+m.forEach(x=>{const d=(+x[1]||1)*.25,o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=N[x[0]]*2;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);t+=d});
+timer=setTimeout(jingle,(t-ac.currentTime+1)*1000)}
+let on=false;
+function music(play){on=play;clearTimeout(timer);if(ac){ac.close();ac=null}if(player)player.pause();if(!play)return;if(player)player.play();else{ac=new AudioContext();jingle()}}
+$("mu").onclick=()=>music(!on);
+$("song").onchange=e=>{const f=e.target.files[0];if(!f)return;music(false);player=new Audio(URL.createObjectURL(f));player.loop=true;music(true)}}
+</script>
+</body>
+</html>
